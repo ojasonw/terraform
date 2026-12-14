@@ -46,6 +46,7 @@ locals {
     pihole = {
       hostname     = "pihole"
       template     = "ubuntu_2404"
+      node         = "homelab-a"
       cpu_cores    = 1
       mem_mb       = 512
       disk_size_gb = 8
@@ -58,6 +59,7 @@ locals {
     wireguard-network = {
       hostname     = "wireguard-network"
       template     = "debian_12"
+      node         = "homelab-a"
       vm_id        = 100
       cpu_cores    = 2
       mem_mb       = 1024
@@ -72,20 +74,22 @@ locals {
 
   vms = {
     monitoring = {
-      name         = "monitoring"
-      os           = "ubuntu_2404"
-      auth_mode    = "ssh_key"
-      node         = "homelab-b"
-      ipv4_address = "192.168.1.201/24"
-      ipv4_gateway = "192.168.1.99"
-      cpu_cores    = 2
-      mem_mb       = 4096
-      disk_size_gb = 60
+      name            = "monitoring"
+      os              = "ubuntu_2404"
+      auth_mode       = "ssh_key"
+      node            = "homelab-b"
+      ipv4_address    = "192.168.1.201/24"
+      ipv4_gateway    = "192.168.1.99"
+      cpu_cores       = 2
+      mem_mb          = 3072
+      mem_floating_mb = 0 # sem balloon: homelab-b (7,6 GB) não tem folga pra inflar/desinflar
+      disk_size_gb    = 60
     }
 
     dev = {
       name         = "dev"
       os           = "ubuntu_2404"
+      node         = "homelab-a"
       auth_mode    = "ssh_key"
       ipv4_address = "192.168.1.202/24"
       ipv4_gateway = "192.168.1.99"
@@ -96,15 +100,16 @@ locals {
     }
 
     homolog = {
-      name         = "homolog"
-      os           = "ubuntu_2404"
-      auth_mode    = "ssh_key"
-      node         = "homelab-b"
-      ipv4_address = "192.168.1.203/24"
-      ipv4_gateway = "192.168.1.99"
-      cpu_cores    = 4
-      mem_mb       = 8192
-      disk_size_gb = 100
+      name            = "homolog"
+      os              = "ubuntu_2404"
+      auth_mode       = "ssh_key"
+      node            = "homelab-b"
+      ipv4_address    = "192.168.1.203/24"
+      ipv4_gateway    = "192.168.1.99"
+      cpu_cores       = 4
+      mem_mb          = 3072
+      mem_floating_mb = 0 # sem balloon: homelab-b (7,6 GB) não tem folga pra inflar/desinflar
+      disk_size_gb    = 100
     }
 
     ubuntu-vm = {
