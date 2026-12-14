@@ -61,8 +61,9 @@ jobs:
 
       - name: Terraform plan
         env:
-          TF_VAR_proxmox_api_url: "https://192.168.15.199:8006/"
+          TF_VAR_proxmox_api_url: "https://192.168.1.199:8006/"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_API_TOKEN }}
+          TF_VAR_proxmox_api_token_b: ${{ secrets.PROXMOX_API_TOKEN_B }}
         run: terraform plan -out=plan.out
 
       - name: Upload plan
@@ -97,8 +98,8 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.ACTION_SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H 192.168.15.199 >> ~/.ssh/known_hosts
-          ssh-keyscan -H 192.168.15.198 >> ~/.ssh/known_hosts
+          ssh-keyscan -H 192.168.1.199 >> ~/.ssh/known_hosts
+          ssh-keyscan -H 192.168.1.198 >> ~/.ssh/known_hosts
           eval "$(ssh-agent -s)"
           ssh-add ~/.ssh/id_ed25519
           echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> $GITHUB_ENV
@@ -112,9 +113,10 @@ jobs:
 
       - name: Terraform apply (from plan)
         env:
-          TF_VAR_proxmox_api_url: "https://192.168.15.199:8006/"
+          TF_VAR_proxmox_api_url: "https://192.168.1.199:8006/"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_API_TOKEN }}
-          TF_VAR_proxmox_ssh_host: "192.168.15.199"
-          TF_VAR_proxmox_ssh_host_b: "192.168.15.198"
+          TF_VAR_proxmox_api_token_b: ${{ secrets.PROXMOX_API_TOKEN_B }}
+          TF_VAR_proxmox_ssh_host: "192.168.1.199"
+          TF_VAR_proxmox_ssh_host_b: "192.168.1.198"
           TF_VAR_vm_password_hash: ${{ secrets.PROXMOX_VM_PASSWORD_HASH }}
         run: terraform apply -auto-approve plan.out

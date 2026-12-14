@@ -6,35 +6,40 @@ locals {
       file_id = "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
       os_type = "ubuntu"
     }
+    debian_12 = {
+      file_id = "local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst"
+      os_type = "debian"
+    }
   }
 
   images = {
     ubuntu_2204 = {
       type    = "cloud-image"
-      file_id = "local:iso/jammy-server-cloudimg-amd64.img"
+      file_id = "isos:iso/jammy-server-cloudimg-amd64.img"
     }
 
     ubuntu_2404 = {
       type    = "cloud-image"
-      file_id = "local:iso/noble-server-cloudimg-amd64.img"
+      file_id = "isos:iso/noble-server-cloudimg-amd64.img"
     }
 
     windows_server_eval = {
       type          = "iso"
-      iso_id        = "local:iso/17763.3650.221105-1748.rs5_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso"
-      virtio_iso_id = "local:iso/virtio-win.iso"
+      iso_id        = "isos:iso/17763.3650.221105-1748.rs5_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso"
+      virtio_iso_id = "isos:iso/virtio-win.iso"
     }
   }
 
   containers = {
     ci-proxy = {
       hostname     = "ci-proxy"
+      node         = "homelab-b"
       template     = "ubuntu_2404"
       cpu_cores    = 1
       mem_mb       = 512
       disk_size_gb = 8
-      ipv4_address = "192.168.15.200/24"
-      ipv4_gateway = "192.168.15.1"
+      ipv4_address = "dhcp" # runner do CI: só precisa de saída, IP via DHCP
+      ipv4_gateway = "192.168.1.99"
       tags         = ["terraform", "managed", "ci", "proxy"]
     }
 
@@ -44,10 +49,25 @@ locals {
       cpu_cores    = 1
       mem_mb       = 512
       disk_size_gb = 8
-      ipv4_address = "192.168.15.100/24"
-      ipv4_gateway = "192.168.15.1"
+      ipv4_address = "192.168.1.100/24"
+      ipv4_gateway = "192.168.1.99"
       tags         = ["terraform", "managed", "dns", "pihole"]
     }
+
+    # VPN: restaurar /etc/wireguard do backup depois de criar (ver docs/inventario-homelab.md)
+    wireguard-network = {
+      hostname     = "wireguard-network"
+      template     = "debian_12"
+      vm_id        = 100
+      cpu_cores    = 2
+      mem_mb       = 1024
+      disk_size_gb = 8
+      ipv4_address = "192.168.1.101/24" # fixo: roteador encaminha 51820/udp pra cá
+      ipv4_gateway = "192.168.1.99"
+      firewall     = true
+      tags         = ["terraform", "managed", "vpn", "wireguard"]
+    }
+
   }
 
   vms = {
@@ -55,10 +75,11 @@ locals {
       name         = "monitoring"
       os           = "ubuntu_2404"
       auth_mode    = "ssh_key"
-      ipv4_address = "192.168.15.201/24"
-      ipv4_gateway = "192.168.15.1"
+      node         = "homelab-b"
+      ipv4_address = "192.168.1.201/24"
+      ipv4_gateway = "192.168.1.99"
       cpu_cores    = 2
-      mem_mb       = 6144
+      mem_mb       = 4096
       disk_size_gb = 60
     }
 
@@ -66,8 +87,9 @@ locals {
       name         = "dev"
       os           = "ubuntu_2404"
       auth_mode    = "ssh_key"
-      ipv4_address = "192.168.15.202/24"
-      ipv4_gateway = "192.168.15.1"
+      ipv4_address = "192.168.1.202/24"
+      ipv4_gateway = "192.168.1.99"
+      cpu_type     = "host"
       cpu_cores    = 4
       mem_mb       = 8192
       disk_size_gb = 100
@@ -78,22 +100,22 @@ locals {
       os           = "ubuntu_2404"
       auth_mode    = "ssh_key"
       node         = "homelab-b"
-      ipv4_address = "192.168.15.203/24"
-      ipv4_gateway = "192.168.15.1"
+      ipv4_address = "192.168.1.203/24"
+      ipv4_gateway = "192.168.1.99"
       cpu_cores    = 4
       mem_mb       = 8192
       disk_size_gb = 100
     }
-    zuno-app = {
-      name         = "zuno-app"
+
+    ubuntu-vm = {
+      name         = "ubuntu-vm"
       os           = "ubuntu_2404"
       auth_mode    = "ssh_key"
       node         = "homelab-a"
-      ipv4_address = "192.168.15.204/24"
-      ipv4_gateway = "192.168.15.1"
+      ipv4_address = "192.168.1.206/24"
+      ipv4_gateway = "192.168.1.99"
       cpu_cores    = 4
       mem_mb       = 4096
-      disk_size_gb = 100
     }
   }
 }
@@ -114,12 +136,31 @@ module "proxmox_lxc" {
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlEKs2k59Z0XU2F98mmLHNBrVCKyvtdtjb9BDA27uko",
   ]
 
-  containers = local.containers
+  containers = { for k, ct in local.containers : k => ct if try(ct.node, var.proxmox_node) == var.proxmox_node }
+}
+
+module "proxmox_lxc_b" {
+  source    = "../../../modules/proxmox-lxc"
+  providers = { proxmox = proxmox.b }
+
+  node_name     = var.proxmox_node_b
+  datastore     = var.proxmox_datastore
+  bridge        = var.proxmox_bridge
+  default_tags  = ["terraform", "managed", "proxmox"]
+  lxc_templates = local.lxc_templates
+
+  ssh_public_keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlEKs2k59Z0XU2F98mmLHNBrVCKyvtdtjb9BDA27uko",
+  ]
+
+  containers = { for k, ct in local.containers : k => ct if try(ct.node, var.proxmox_node) == var.proxmox_node_b }
 }
 
 # ========================================
 # VMs
 # ========================================
+# homelab-a e homelab-b não estão mais em cluster: cada node tem sua API,
+# então um módulo (e um provider) por node.
 module "proxmox_vms" {
   source = "../../../modules/proxmox-vm"
 
@@ -133,5 +174,32 @@ module "proxmox_vms" {
   password_user_data_template = "${path.module}/../../../modules/proxmox-vm/templates/user-data-password.yaml.tpl"
 
   images = local.images
-  vms    = local.vms
+  vms    = { for k, vm in local.vms : k => vm if try(vm.node, var.proxmox_node) == var.proxmox_node }
+}
+
+module "proxmox_vms_b" {
+  source    = "../../../modules/proxmox-vm"
+  providers = { proxmox = proxmox.b }
+
+  node_name    = var.proxmox_node_b
+  datastore    = var.proxmox_datastore
+  bridge       = var.proxmox_bridge
+  iso_storage  = var.proxmox_iso_storage
+  default_tags = ["terraform", "managed", "proxmox"]
+
+  ssh_user_data_template      = "${path.module}/../../../modules/proxmox-vm/templates/user-data-ssh.yaml.tpl"
+  password_user_data_template = "${path.module}/../../../modules/proxmox-vm/templates/user-data-password.yaml.tpl"
+
+  images = local.images
+  vms    = { for k, vm in local.vms : k => vm if try(vm.node, var.proxmox_node) == var.proxmox_node_b }
+}
+
+moved {
+  from = module.proxmox_vms.proxmox_virtual_environment_vm.vm["homolog"]
+  to   = module.proxmox_vms_b.proxmox_virtual_environment_vm.vm["homolog"]
+}
+
+moved {
+  from = module.proxmox_vms.proxmox_virtual_environment_file.user_data_snippet["homolog"]
+  to   = module.proxmox_vms_b.proxmox_virtual_environment_file.user_data_snippet["homolog"]
 }

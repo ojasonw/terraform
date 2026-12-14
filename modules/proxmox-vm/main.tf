@@ -71,6 +71,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
   memory {
     dedicated = try(each.value.mem_mb, 2048)
+    floating  = coalesce(each.value.mem_floating_mb, floor(each.value.mem_mb / 2))
   }
 
   dynamic "disk" {
@@ -81,6 +82,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
       interface    = "scsi0"
       file_format  = "raw"
       file_id      = local.resolved[each.key].file_id
+      discard      = each.value.disk_discard
     }
   }
   dynamic "disk" {
@@ -141,6 +143,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
       initialization,
       started,
       cdrom,
+      disk[0].file_id, # imagem base só vale na criação; mover a ISO de storage não recria a VM
     ]
   }
 }

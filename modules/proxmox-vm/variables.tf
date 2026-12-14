@@ -60,6 +60,8 @@ variable "vms" {
     cpu_cores        = optional(number, 2)
     cpu_type         = optional(string, "x86-64-v2-AES")
     mem_mb           = optional(number, 2048)
+    mem_floating_mb  = optional(number)       # balloon (mínimo); padrão = metade de mem_mb; 0 desliga
+    disk_discard     = optional(string, "on") # padrão: devolve ao lvm-thin o que o guest apaga (fstrim)
     disk_size_gb     = optional(number, 50)
     bridge           = optional(string)
     datastore        = optional(string)

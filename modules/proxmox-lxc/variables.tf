@@ -43,12 +43,15 @@ variable "containers" {
     hostname     = string
     template     = string
     node         = optional(string)
+    vm_id        = optional(number) # fixa o VMID (CT importado); senão deriva do nome
     cpu_cores    = optional(number, 1)
     mem_mb       = optional(number, 512)
     swap_mb      = optional(number, 512)
     disk_size_gb = optional(number, 8)
     datastore    = optional(string)
     bridge       = optional(string)
+    firewall     = optional(bool, false)
+    nesting      = optional(bool, true) # padrão do PVE pra CT unprivileged; docker precisa
     ipv4_address = optional(string, "dhcp")
     ipv4_gateway = optional(string)
     tags         = optional(list(string))
