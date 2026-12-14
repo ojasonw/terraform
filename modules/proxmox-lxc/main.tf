@@ -21,7 +21,7 @@ resource "proxmox_virtual_environment_container" "ct" {
   for_each = var.containers
 
   node_name     = coalesce(each.value.node, var.node_name)
-  vm_id         = local.ct_vmid_map[each.key]
+  vm_id         = coalesce(each.value.vm_id, local.ct_vmid_map[each.key])
   unprivileged  = true
   started       = true
   start_on_boot = true
@@ -38,13 +38,19 @@ resource "proxmox_virtual_environment_container" "ct" {
   }
 
   disk {
-    datastore_id = coalesce(each.value.datastore, var.datastore)
-    size         = each.value.disk_size_gb
+    datastore_id  = coalesce(each.value.datastore, var.datastore)
+    size          = each.value.disk_size_gb
+    mount_options = ["discard"] # devolve ao lvm-thin o que o CT apaga
   }
 
   network_interface {
-    name   = "eth0"
-    bridge = coalesce(each.value.bridge, var.bridge)
+    name     = "eth0"
+    bridge   = coalesce(each.value.bridge, var.bridge)
+    firewall = each.value.firewall
+  }
+
+  features {
+    nesting = each.value.nesting
   }
 
   operating_system {
@@ -65,5 +71,15 @@ resource "proxmox_virtual_environment_container" "ct" {
     user_account {
       keys = var.ssh_public_keys
     }
+  }
+
+  # Só valem na criação e a API não devolve: sem isso, CT importado (ou troca
+  # de chave/template) vira destroy+create.
+  lifecycle {
+    ignore_changes = [
+      initialization[0].user_account,
+      operating_system[0].template_file_id,
+      console,
+    ]
   }
 }
