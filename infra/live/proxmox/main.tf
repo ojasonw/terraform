@@ -86,6 +86,8 @@ locals {
       disk_size_gb    = 60
     }
 
+    # dev está DESLIGADA (qm shutdown) desde 2026-12-14: llm-executor ocupa o lugar dela no
+    # homelab-a. As duas juntas (8 GB + 8 GB) não cabem no host (15,5 GB).
     dev = {
       name         = "dev"
       os           = "ubuntu_2404"
@@ -95,6 +97,19 @@ locals {
       ipv4_gateway = "192.168.1.99"
       cpu_type     = "host"
       cpu_cores    = 4
+      mem_mb       = 8192
+      disk_size_gb = 100
+    }
+
+    llm-executor = {
+      name         = "llm-executor"
+      os           = "ubuntu_2404"
+      node         = "homelab-a"
+      auth_mode    = "ssh_key"
+      ipv4_address = "192.168.1.205/24"
+      ipv4_gateway = "192.168.1.99"
+      cpu_type     = "host"
+      cpu_cores    = 4 # máximo do host (i5-7500T, 4 threads): o Proxmox recusa ligar VM com mais vCPU
       mem_mb       = 8192
       disk_size_gb = 100
     }
