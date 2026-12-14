@@ -81,8 +81,8 @@ locals {
       ipv4_address    = "192.168.1.201/24"
       ipv4_gateway    = "192.168.1.99"
       cpu_cores       = 2
-      mem_mb          = 3072
-      mem_floating_mb = 0 # sem balloon: homelab-b (7,6 GB) não tem folga pra inflar/desinflar
+      mem_mb          = 5120 # com 3 GB a VM entrava em thrashing (CoreDNS/ArgoCD caindo por liveness)
+      mem_floating_mb = 0    # sem balloon: homelab-b (7,6 GB) não tem folga pra inflar/desinflar
       disk_size_gb    = 60
     }
 
@@ -99,6 +99,9 @@ locals {
       disk_size_gb = 100
     }
 
+    # homolog está DESLIGADA (qm shutdown) desde 2026-12-14 pra sobrar RAM pra monitoring.
+    # monitoring (5 GB) + homolog (3 GB) não cabem juntas no homelab-b: não religar sem
+    # antes reduzir a monitoring ou mover uma das duas pro homelab-a.
     homolog = {
       name            = "homolog"
       os              = "ubuntu_2404"
